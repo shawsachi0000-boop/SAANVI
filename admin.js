@@ -1,199 +1,615 @@
 
-const KEY = 'saanvi_products_custom';
-let selectedProductImage = '';
+/* =========================================
+   SAANVI ADMIN PANEL - FINAL VERSION
+   ========================================= */
 
-function getProducts(){
- try {
-  return JSON.parse(localStorage.getItem(KEY)) || window.SAANVI_PRODUCTS || [];
- } catch(e) { return window.SAANVI_PRODUCTS || []; }
+const PRODUCT_KEY = "saanvi_products_custom";
+const DELETED_KEY = "saanvi_deleted_products";
+const ORDER_KEY = "saanvi_order_enquiries";
+const ADMIN_SESSION = "saanvi_admin_preview";
+
+let selectedProductImage = "";
+let isSaving = false;
+
+/* ---------- STORAGE ---------- */
+
+function readStorage(key, fallback = []) {
+    try {
+        const value = JSON.parse(localStorage.getItem(key));
+        return Array.isArray(value) ? value : fallback;
+    } catch (error) {
+        return fallback;
+    }
 }
 
-function putProducts(products){
- localStorage.setItem(KEY, JSON.stringify(products));
+function getProducts() {
+    const saved = readStorage(PRODUCT_KEY, null);
+    if (saved !== null) return saved;
+
+    return Array.isArray(window.SAANVI_PRODUCTS)
+        ? window.SAANVI_PRODUCTS
+        : [];
 }
 
-function adminLogin(){
- if(!document.getElementById('adminEmail').value ||
- !document.getElementById('adminPassword').value){
-  alert('Enter email and password');
-  return;
- }
- sessionStorage.setItem('saanvi_admin_preview','1');
- loadAdmin();
+function putProducts(products) {
+    localStorage.setItem(PRODUCT_KEY, JSON.stringify(products));
 }
 
-function loadAdmin(){
- document.getElementById('loginPanel').hidden=true;
- document.getElementById('dashboard').hidden=false;
- renderAdmin();
+function getDeletedProducts() {
+    return readStorage(DELETED_KEY);
 }
 
-function adminLogout(){
- sessionStorage.removeItem('saanvi_admin_preview');
- location.reload();
+function putDeletedProducts(products) {
+    localStorage.setItem(DELETED_KEY, JSON.stringify(products));
 }
 
-function showAdminTab(id,button){
- const tabs={overview:'overview',products:'productsTab',orders:'ordersTab'};
- Object.values(tabs).forEach(x=>{
-  document.getElementById(x).hidden=true;
- });
- document.getElementById(tabs[id]).hidden=false;
- document.querySelectorAll('.admin-tabs button').forEach(x=>x.classList.remove('active'));
- if(button) button.classList.add('active');
+function getOrders() {
+    return readStorage(ORDER_KEY);
 }
 
-function escapeHtml(value){
- return String(value??'').replace(/[&<>"']/g,c=>({
- '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
- }[c]));
+/* ---------- HELPERS ---------- */
+
+function getElement(id) {
+    return document.getElementById(id);
 }
 
-function renderAdmin(){
- const products=getProducts();
- const orders=JSON.parse(localStorage.getItem('saanvi_order_enquiries')||'[]');
-
- document.getElementById('statProducts').textContent=products.length;
- document.getElementById('statOrders').textContent=orders.length;
- document.getElementById('statRevenue').textContent='₹'+orders.reduce((s,x)=>s+Number(x.total||0),0);
-
- document.getElementById('adminProducts').innerHTML=products.map(p=>`
- <tr>
- <td>${p.image?`<img src="${p.image}" style="width:55px;height:55px;object-fit:cover;border-radius:6px">`:(p.emoji||'🛍️')}</td>
- <td>${escapeHtml(p.name)}</td>
- <td>${escapeHtml(p.category)}</td>
- <td>₹${Number(p.price).toLocaleString('en-IN')}</td>
- <td>
- <button onclick="editProduct(${p.id})">Edit</button>
- <button onclick="deleteProduct(${p.id})">Delete</button>
- </td>
- </tr>`).join('') || '<tr><td colspan="5">No products found</td></tr>';
-
- document.getElementById('adminOrders').innerHTML=orders.length
- ? orders.map(o=>`<p>${escapeHtml(o.name)} - ₹${o.total}</p>`).join('')
- : '<p>No orders found.</p>';
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
 }
 
-function compressImage(file){
- return new Promise((resolve,reject)=>{
-  if(!file.type.startsWith('image/')) return reject(Error('Select an image'));
-  const reader=new FileReader();
-  reader.onload=()=>{
-   const img=new Image();
-   img.onload=()=>{
-    const max=900;
-    const scale=Math.min(1,max/Math.max(img.width,img.height));
-    const canvas=document.createElement('canvas');
-    canvas.width=Math.round(img.width*scale);
-    canvas.height=Math.round(img.height*scale);
-    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-    resolve(canvas.toDataURL('image/jpeg',0.7));
-   };
-   img.onerror=()=>reject(Error('Invalid image'));
-   img.src=reader.result;
-  };
-  reader.onerror=()=>reject(Error('Image could not be read'));
-  reader.readAsDataURL(file);
- });
+function money(value) {
+    return "₹" + Number(value || 0).toLocaleString("en-IN");
 }
 
-function resetProductForm(){
- document.getElementById('productForm').reset();
- document.getElementById('editId').value='';
- selectedProductImage='';
- document.getElementById('imagePreviewWrap').hidden=true;
- document.getElementById('imagePreview').src='';
+/* ---------- LOGIN / LOGOUT ---------- */
+
+function adminLogin() {
+    const email = getElement("adminEmail");
+    const password = getElement("adminPassword");
+
+    if (!email || !password) return;
+
+    if (!email.value.trim() || !password.value.trim()) {
+        alert("Please enter email and password.");
+        return;
+    }
+
+    // Demo login only. This is NOT secure authentication.
+    sessionStorage.setItem(ADMIN_SESSION, "1");
+    loadAdmin();
 }
 
-function removeProductImage(){
- selectedProductImage='';
- document.getElementById('pImage').value='';
- document.getElementById('imagePreviewWrap').hidden=true;
- document.getElementById('imagePreview').src='';
+function loadAdmin() {
+    if (getElement("loginPanel")) {
+        getElement("loginPanel").hidden = true;
+    }
+
+    if (getElement("dashboard")) {
+        getElement("dashboard").hidden = false;
+    }
+
+    renderAdmin();
 }
 
-function editProduct(id){
- const p=getProducts().find(x=>x.id===id);
- if(!p)return;
-
- document.getElementById('editId').value=id;
- document.getElementById('pName').value=p.name;
- document.getElementById('pCategory').value=p.category;
- document.getElementById('pPrice').value=p.price;
- document.getElementById('pEmoji').value=p.emoji||'🛍️';
- document.getElementById('pDesc').value=p.description||'';
-
- selectedProductImage=p.image||'';
- if(selectedProductImage){
-  document.getElementById('imagePreview').src=selectedProductImage;
-  document.getElementById('imagePreviewWrap').hidden=false;
- }
- showAdminTab('products',document.querySelectorAll('.admin-tabs button')[1]);
+function adminLogout() {
+    sessionStorage.removeItem(ADMIN_SESSION);
+    location.reload();
 }
 
-function deleteProduct(id){
- if(!confirm('Delete this product?'))return;
- putProducts(getProducts().filter(p=>p.id!==id));
- renderAdmin();
+/* ---------- TABS ---------- */
+
+function showAdminTab(id, button) {
+    const tabs = {
+        overview: "overview",
+        products: "productsTab",
+        orders: "ordersTab"
+    };
+
+    Object.values(tabs).forEach(tabId => {
+        const element = getElement(tabId);
+        if (element) element.hidden = true;
+    });
+
+    const target = getElement(tabs[id]);
+    if (target) target.hidden = false;
+
+    document.querySelectorAll(".admin-tabs button").forEach(btn => {
+        btn.classList.remove("active");
+    });
+
+    if (button) button.classList.add("active");
+
+    if (id === "products") renderAdmin();
+    if (id === "orders") renderAdmin();
 }
 
-document.addEventListener('DOMContentLoaded',()=>{
- const fileInput=document.getElementById('pImage');
+/* ---------- DASHBOARD ---------- */
 
- fileInput.addEventListener('change',async()=>{
-  const file=fileInput.files[0];
-  if(!file)return;
-  try{
-   selectedProductImage=await compressImage(file);
-   document.getElementById('imagePreview').src=selectedProductImage;
-   document.getElementById('imagePreviewWrap').hidden=false;
-  }catch(e){
-   alert(e.message);
-   fileInput.value='';
-  }
- });
+function renderAdmin() {
+    const products = getProducts();
+    const deleted = getDeletedProducts();
+    const orders = getOrders();
 
- document.getElementById('productForm').addEventListener('submit',e=>{
-  e.preventDefault();
+    if (getElement("statProducts")) {
+        getElement("statProducts").textContent = products.length;
+    }
 
-  const products=getProducts();
-  const id=Number(document.getElementById('editId').value)||Date.now();
+    if (getElement("statOrders")) {
+        getElement("statOrders").textContent = orders.length;
+    }
 
-  const item={
-   id,
-   name:document.getElementById('pName').value.trim(),
-   category:document.getElementById('pCategory').value.trim(),
-   price:Number(document.getElementById('pPrice').value),
-   emoji:document.getElementById('pEmoji').value||'🛍️',
-   description:document.getElementById('pDesc').value.trim(),
-   image:selectedProductImage
-  };
+    if (getElement("statRevenue")) {
+        const revenue = orders.reduce(
+            (total, order) => total + Number(order.total || 0),
+            0
+        );
+        getElement("statRevenue").textContent = money(revenue);
+    }
 
-  const index=products.findIndex(p=>p.id===id);
-  if(index>=0)products[index]=item;
-  else products.unshift(item);
+    renderProducts();
+    renderOrders();
 
-  try{
-   putProducts(products);
-  }catch(err){
-   alert('Storage full. Please choose a smaller photo.');
-   return;
-  }
-
-  resetProductForm();
-  renderAdmin();
-  alert('Product saved successfully!');
- });
-});
-
-function changeOrderStatus(id,status){
- const orders=JSON.parse(localStorage.getItem('saanvi_order_enquiries')||'[]');
- const order=orders.find(x=>x.id===id);
- if(order)order.status=status;
- localStorage.setItem('saanvi_order_enquiries',JSON.stringify(orders));
- renderAdmin();
+    const deletedCount = getElement("statDeleted");
+    if (deletedCount) deletedCount.textContent = deleted.length;
 }
 
-if(sessionStorage.getItem('saanvi_admin_preview')==='1'){
- window.addEventListener('DOMContentLoaded',loadAdmin);
+/* ---------- PRODUCT LIST ---------- */
+
+function renderProducts() {
+    const container = getElement("adminProducts");
+    if (!container) return;
+
+    const products = getProducts();
+
+    if (!products.length) {
+        container.innerHTML =
+            '<tr><td colspan="5">No products found.</td></tr>';
+        return;
+    }
+
+    container.innerHTML = products.map(product => `
+        <tr>
+            <td>
+                ${product.image
+                    ? `<img src="${product.image}" alt="Product"
+                        style="width:55px;height:55px;object-fit:cover;border-radius:8px">`
+                    : escapeHtml(product.emoji || "🛍️")}
+            </td>
+            <td>${escapeHtml(product.name)}</td>
+            <td>${escapeHtml(product.category)}</td>
+            <td>${money(product.price)}</td>
+            <td>
+                <button type="button"
+                    onclick="editProduct('${String(product.id)}')">
+                    Edit
+                </button>
+                <button type="button"
+                    onclick="deleteProduct('${String(product.id)}')">
+                    Delete
+                </button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+/* ---------- PRODUCT IMAGE ---------- */
+
+function compressImage(file) {
+    return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith("image/")) {
+            reject(new Error("Please select a valid image."));
+            return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = () => {
+            const image = new Image();
+
+            image.onload = () => {
+                const maxSize = 850;
+                const scale = Math.min(
+                    1,
+                    maxSize / Math.max(image.width, image.height)
+                );
+
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.round(image.width * scale);
+                canvas.height = Math.round(image.height * scale);
+
+                const context = canvas.getContext("2d");
+                context.drawImage(
+                    image, 0, 0, canvas.width, canvas.height
+                );
+
+                resolve(canvas.toDataURL("image/jpeg", 0.65));
+            };
+
+            image.onerror = () => reject(new Error("Image could not load."));
+            image.src = reader.result;
+        };
+
+        reader.onerror = () => reject(new Error("Image could not be read."));
+        reader.readAsDataURL(file);
+    });
+}
+
+async function handleProductImage(fileInput) {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+
+    try {
+        selectedProductImage = await compressImage(file);
+
+        if (getElement("imagePreview")) {
+            getElement("imagePreview").src = selectedProductImage;
+        }
+
+        if (getElement("imagePreviewWrap")) {
+            getElement("imagePreviewWrap").hidden = false;
+        }
+    } catch (error) {
+        alert(error.message);
+        fileInput.value = "";
+    }
+}
+
+function removeProductImage() {
+    selectedProductImage = "";
+
+    if (getElement("pImage")) getElement("pImage").value = "";
+
+    if (getElement("imagePreviewWrap")) {
+        getElement("imagePreviewWrap").hidden = true;
+    }
+
+    if (getElement("imagePreview")) {
+        getElement("imagePreview").src = "";
+    }
+}
+
+/* ---------- RESET PRODUCT FORM ---------- */
+
+function resetProductForm() {
+    const form = getElement("productForm");
+    if (form) form.reset();
+
+    if (getElement("editId")) {
+        getElement("editId").value = "";
+    }
+
+    removeProductImage();
+}
+
+/* ---------- ADD / UPDATE PRODUCT ---------- */
+
+function saveProduct(event) {
+    if (event) event.preventDefault();
+
+    if (isSaving) return;
+
+    const name = getElement("pName");
+    const category = getElement("pCategory");
+    const price = getElement("pPrice");
+    const emoji = getElement("pEmoji");
+    const description = getElement("pDesc");
+    const editId = getElement("editId");
+
+    if (!name || !category || !price) {
+        alert("Product form fields are missing. Check admin.html.");
+        return;
+    }
+
+    const productName = name.value.trim();
+    const productCategory = category.value.trim();
+    const productPrice = Number(price.value);
+
+    if (!productName || !productCategory || !price.value.trim()) {
+        alert("Please fill all required product fields.");
+        return;
+    }
+
+    if (!Number.isFinite(productPrice) || productPrice < 0) {
+        alert("Please enter a valid product price.");
+        return;
+    }
+
+    const products = getProducts();
+    const existingId = editId ? editId.value : "";
+    const productId = existingId || String(Date.now());
+
+    const product = {
+        id: productId,
+        name: productName,
+        category: productCategory,
+        price: productPrice,
+        emoji: emoji && emoji.value ? emoji.value : "🛍️",
+        description: description ? description.value.trim() : "",
+        image: selectedProductImage
+    };
+
+    const index = products.findIndex(
+        item => String(item.id) === String(productId)
+    );
+
+    if (index >= 0) {
+        products[index] = product;
+    } else {
+        products.unshift(product);
+    }
+
+    isSaving = true;
+
+    try {
+        putProducts(products);
+
+        resetProductForm();
+        renderAdmin();
+
+        alert(index >= 0
+            ? "Product updated successfully!"
+            : "Product added successfully!");
+
+    } catch (error) {
+        alert("Storage is full. Please use a smaller product image.");
+    } finally {
+        isSaving = false;
+    }
+}
+
+/* ---------- EDIT PRODUCT ---------- */
+
+function editProduct(id) {
+    const product = getProducts().find(
+        item => String(item.id) === String(id)
+    );
+
+    if (!product) {
+        alert("Product not found.");
+        return;
+    }
+
+    getElement("editId").value = product.id;
+    getElement("pName").value = product.name || "";
+    getElement("pCategory").value = product.category || "";
+    getElement("pPrice").value = product.price || "";
+    getElement("pEmoji").value = product.emoji || "🛍️";
+    getElement("pDesc").value = product.description || "";
+
+    selectedProductImage = product.image || "";
+
+    if (selectedProductImage) {
+        getElement("imagePreview").src = selectedProductImage;
+        getElement("imagePreviewWrap").hidden = false;
+    } else {
+        getElement("imagePreviewWrap").hidden = true;
+    }
+
+    showAdminTab(
+        "products",
+        document.querySelectorAll(".admin-tabs button")[1]
+    );
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ---------- DELETE PRODUCT ---------- */
+
+function deleteProduct(id) {
+    if (!confirm("Move this product to Recently Deleted?")) return;
+
+    const products = getProducts();
+    const product = products.find(
+        item => String(item.id) === String(id)
+    );
+
+    if (!product) return;
+
+    const remaining = products.filter(
+        item => String(item.id) !== String(id)
+    );
+
+    const deleted = getDeletedProducts();
+    deleted.unshift(product);
+
+    try {
+        putProducts(remaining);
+        putDeletedProducts(deleted);
+        renderAdmin();
+        alert("Product moved to Recently Deleted.");
+    } catch (error) {
+        alert("Could not delete product. Storage may be full.");
+    }
+}
+
+/* ---------- RESTORE PRODUCT ---------- */
+
+function restoreProduct(id) {
+    const deleted = getDeletedProducts();
+
+    const product = deleted.find(
+        item => String(item.id) === String(id)
+    );
+
+    if (!product) return;
+
+    const products = getProducts();
+
+    products.unshift(product);
+
+    putProducts(products);
+    putDeletedProducts(
+        deleted.filter(item => String(item.id) !== String(id))
+    );
+
+    renderAdmin();
+    renderDeletedProducts();
+
+    alert("Product restored successfully!");
+}
+
+function permanentlyDeleteProduct(id) {
+    if (!confirm("Permanently delete this product?")) return;
+
+    const deleted = getDeletedProducts().filter(
+        item => String(item.id) !== String(id)
+    );
+
+    putDeletedProducts(deleted);
+    renderDeletedProducts();
+
+    alert("Product permanently deleted.");
+}
+
+function renderDeletedProducts() {
+    const container = getElement("deletedProducts");
+    if (!container) return;
+
+    const deleted = getDeletedProducts();
+
+    if (!deleted.length) {
+        container.innerHTML = "<p>No deleted products.</p>";
+        return;
+    }
+
+    container.innerHTML = deleted.map(product => `
+        <div class="deleted-product">
+            <strong>${escapeHtml(product.name)}</strong>
+            <button type="button"
+                onclick="restoreProduct('${String(product.id)}')">
+                Restore
+            </button>
+            <button type="button"
+                onclick="permanentlyDeleteProduct('${String(product.id)}')">
+                Delete Permanently
+            </button>
+        </div>
+    `).join("");
+}
+
+/* ---------- ORDERS ---------- */
+
+function renderOrders() {
+    const container = getElement("adminOrders");
+    if (!container) return;
+
+    const orders = getOrders();
+
+    if (!orders.length) {
+        container.innerHTML = "<p>No orders found.</p>";
+        return;
+    }
+
+    container.innerHTML = orders.map(order => `
+        <div class="admin-order">
+            <h4>${escapeHtml(order.name || "Customer")}</h4>
+            <p>Order ID: ${escapeHtml(order.id || "N/A")}</p>
+            <p>Total: ${money(order.total)}</p>
+            <p>Status: ${escapeHtml(order.status || "Pending")}</p>
+
+            <select
+                onchange="changeOrderStatus('${String(order.id)}', this.value)">
+                <option value="Pending" ${order.status === "Pending" ? "selected" : ""}>Pending</option>
+                <option value="Confirmed" ${order.status === "Confirmed" ? "selected" : ""}>Confirmed</option>
+                <option value="Processing" ${order.status === "Processing" ? "selected" : ""}>Processing</option>
+                <option value="Shipped" ${order.status === "Shipped" ? "selected" : ""}>Shipped</option>
+                <option value="Delivered" ${order.status === "Delivered" ? "selected" : ""}>Delivered</option>
+                <option value="Cancelled" ${order.status === "Cancelled" ? "selected" : ""}>Cancelled</option>
+            </select>
+        </div>
+    `).join("");
+}
+
+function changeOrderStatus(id, status) {
+    const orders = getOrders();
+
+    const order = orders.find(
+        item => String(item.id) === String(id)
+    );
+
+    if (!order) return;
+
+    order.status = status;
+
+    localStorage.setItem(ORDER_KEY, JSON.stringify(orders));
+
+    renderOrders();
+    renderAdmin();
+}
+
+/* ---------- SEARCH ---------- */
+
+function searchProducts(query) {
+    const container = getElement("adminProducts");
+    if (!container) return;
+
+    const search = String(query || "").toLowerCase();
+
+    const products = getProducts().filter(product =>
+        String(product.name || "").toLowerCase().includes(search) ||
+        String(product.category || "").toLowerCase().includes(search)
+    );
+
+    if (!products.length) {
+        container.innerHTML =
+            '<tr><td colspan="5">No matching products.</td></tr>';
+        return;
+    }
+
+    container.innerHTML = products.map(product => `
+        <tr>
+            <td>${product.image
+                ? `<img src="${product.image}" style="width:55px;height:55px;object-fit:cover">`
+                : escapeHtml(product.emoji || "🛍️")}</td>
+            <td>${escapeHtml(product.name)}</td>
+            <td>${escapeHtml(product.category)}</td>
+            <td>${money(product.price)}</td>
+            <td>
+                <button type="button" onclick="editProduct('${String(product.id)}')">Edit</button>
+                <button type="button" onclick="deleteProduct('${String(product.id)}')">Delete</button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+/* ---------- INITIALIZE ---------- */
+
+function initializeAdmin() {
+    const form = getElement("productForm");
+
+    if (form) {
+        form.addEventListener("submit", saveProduct);
+    }
+
+    const fileInput = getElement("pImage");
+
+    if (fileInput) {
+        fileInput.addEventListener("change", () => {
+            handleProductImage(fileInput);
+        });
+    }
+
+    const searchInput = getElement("productSearch");
+
+    if (searchInput) {
+        searchInput.addEventListener("input", () => {
+            searchProducts(searchInput.value);
+        });
+    }
+
+    if (sessionStorage.getItem(ADMIN_SESSION) === "1") {
+        loadAdmin();
+    }
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initializeAdmin);
+} else {
+    initializeAdmin();
 }
