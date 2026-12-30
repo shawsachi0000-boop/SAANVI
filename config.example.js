@@ -1,7 +1,7 @@
-// Example only. Fill these values during the Supabase setup stage.
-// Never place service_role keys, payment secrets, or private credentials here.
+// Copy to config.js only after creating your Supabase project.
+// Never put a Supabase service_role key or payment secret in frontend code.
 window.SAANVI_CONFIG = {
-  SUPABASE_URL: "YOUR_SUPABASE_PROJECT_URL",
-  SUPABASE_ANON_KEY: "YOUR_SUPABASE_ANON_KEY",
-  CURRENCY: "INR"
+  SUPABASE_URL: "https://YOUR-PROJECT.supabase.co",
+  SUPABASE_ANON_KEY: "YOUR_PUBLIC_ANON_KEY",
+  WHATSAPP_NUMBER: "91XXXXXXXXXX"
 };
