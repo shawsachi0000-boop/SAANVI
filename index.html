@@ -22,4 +22,9 @@
 <div class="overlay" id="wishoverlay" onclick="closeWishlist()"></div><aside class="drawer" id="wishdrawer"><div class="drawhead"><h2>My Wishlist</h2><button class="close" onclick="closeWishlist()">×</button></div><div class="cartbody" id="wishbody"></div></aside>
 <div class="modal" id="modal"><div class="modalbox"><div style="display:flex;justify-content:space-between;align-items:center"><h2>Order Enquiry</h2><button class="close" onclick="document.getElementById('modal').classList.remove('show')">×</button></div><p style="font-size:13px;color:#777">Enter your details. SAANVI will confirm product availability, delivery and payment with you.</p><div class="note">Demo order: set your WhatsApp number in STORE settings in the code before using this order feature.</div><form onsubmit="sendOrder(event)"><div class="field"><label>Full name</label><input id="name" required></div><div class="field"><label>Mobile number</label><input id="phone" required inputmode="tel"></div><div class="field"><label>Delivery address</label><textarea id="address" required></textarea></div><button class="checkout" type="submit">SEND ORDER REQUEST</button></form></div></div>
 <div class="modal" id="policymodal"><div class="modalbox"><div style="display:flex;justify-content:space-between"><h2 id="ptitle"></h2><button class="close" onclick="document.getElementById('policymodal').classList.remove('show')">×</button></div><p id="ptext" style="color:#777;line-height:1.6"></p></div></div><div class="toast" id="toast"></div>
-<script src="products.js"></script><script src="app.js"></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="products.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
