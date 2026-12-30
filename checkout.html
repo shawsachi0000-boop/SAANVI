@@ -1,1 +1,154 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>Checkout | SAANVI</title><link rel="stylesheet" href="style.css"></head><body><div class="topline">WELCOME TO SAANVI • SHOP EVERYTHING. ONE DESTINATION.</div><header><div class="head"><a class="brand" href="index.html"><img src="saanvi-logo.png" alt="SAANVI original logo"></a><div class="search"><input id="search" placeholder="Search products..." oninput="renderProducts()"><button onclick="renderProducts()">SEARCH</button></div><div class="actions"><button class="iconbtn" onclick="location.href='account.html'">Account</button><button class="iconbtn" onclick="location.href='index.html'">Store</button></div></div><nav><div class="navlinks"><a href="index.html">Home</a><a href="index.html#categories">Categories</a><a href="login.html">Sign in</a><a href="admin.html">Admin</a></div></nav></header><main class="page-wrap"><h1 class="page-title">Checkout</h1><p class="muted">Review your cart and send an order enquiry. No online payment is collected in this demo.</p><div class="panel-card"><div id="checkoutItems"></div><h2 id="checkoutTotal"></h2></div><form id="checkoutForm" class="panel-card form-grid"><div><label>Full name</label><input class="form-control" name="name" required></div><div><label>Mobile number</label><input class="form-control" name="phone" inputmode="tel" pattern="[0-9+ ]{10,15}" required></div><div class="full"><label>Delivery address</label><textarea class="form-control" name="address" required></textarea></div><div class="full"><button class="primary-btn">SAVE ORDER ENQUIRY</button></div></form><p class="muted" id="checkoutMsg"></p></main><footer><div class="foot"><div><h3>SAANVI</h3><p>Shop Everything. One Destination.</p></div><div><strong>QUICK LINKS</strong><a href="index.html">Home</a><a href="account.html">My Account</a></div><div><strong>CUSTOMER CARE</strong><a href="mailto:hello@saanvi.example">Contact store owner</a></div></div><div class="copy">© <span id="year"></span> SAANVI. All rights reserved.</div></footer><script src="products.js"></script><script src="app.js"></script><script>document.addEventListener('DOMContentLoaded',()=>{let cart=JSON.parse(localStorage.getItem('saanvi_cart_v2')||'[]'),items=document.getElementById('checkoutItems'),total=0;items.innerHTML=cart.length?cart.map(x=>{let p=SAANVI_PRODUCTS.find(p=>p.id===x.id);if(!p)return '';total+=p.price*x.qty;return `<p>${p.name} × ${x.qty} — ₹${(p.price*x.qty).toLocaleString('en-IN')}</p>`}).join(''):'<p>Your cart is empty. <a href="index.html">Continue shopping</a></p>';document.getElementById('checkoutTotal').textContent='Subtotal: ₹'+total.toLocaleString('en-IN');document.getElementById('checkoutForm').addEventListener('submit',e=>{e.preventDefault();if(!cart.length){alert('Your cart is empty');return}let f=new FormData(e.target),order={id:'SV'+Date.now(),date:new Date().toLocaleString('en-IN'),name:f.get('name'),phone:f.get('phone'),address:f.get('address'),items:cart.map(x=>{let p=SAANVI_PRODUCTS.find(p=>p.id===x.id);return p.name+' × '+x.qty}).join(', '),total,status:'New enquiry'};let orders=JSON.parse(localStorage.getItem('saanvi_order_enquiries')||'[]');orders.unshift(order);localStorage.setItem('saanvi_order_enquiries',JSON.stringify(orders));localStorage.setItem('saanvi_last_order',JSON.stringify(order));localStorage.removeItem('saanvi_cart_v2');document.getElementById('checkoutMsg').textContent='Enquiry saved on this device. Store owner will need to contact you after backend/WhatsApp setup. Reference: '+order.id;e.target.reset();document.getElementById('checkoutItems').innerHTML='<p>Order saved.</p>';document.getElementById('checkoutTotal').textContent='Total: ₹'+total.toLocaleString('en-IN')})});</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Checkout | SAANVI</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topline">WELCOME TO SAANVI • SHOP EVERYTHING. ONE DESTINATION.</div>
+
+<header>
+<div class="head">
+<a class="brand" href="index.html">
+<img src="saanvi-logo.png" alt="SAANVI original logo">
+</a>
+<div class="search">
+<input id="search" placeholder="Search products..." oninput="renderProducts()">
+<button onclick="renderProducts()">SEARCH</button>
+</div>
+<div class="actions">
+<button class="iconbtn" onclick="location.href='account.html'">Account</button>
+<button class="iconbtn" onclick="location.href='index.html'">Store</button>
+</div>
+</div>
+<nav>
+<div class="navlinks">
+<a href="index.html">Home</a>
+<a href="index.html#categories">Categories</a>
+<a href="login.html">Sign in</a>
+<a href="admin.html">Admin</a>
+</div>
+</nav>
+</header>
+
+<main class="page-wrap">
+<h1 class="page-title">Checkout</h1>
+<p class="muted">Review your cart and send an order enquiry. No online payment is collected in this demo.</p>
+
+<div class="panel-card">
+<div id="checkoutItems"></div>
+<h2 id="checkoutTotal"></h2>
+</div>
+
+<form id="checkoutForm" class="panel-card form-grid">
+<div>
+<label>Full name</label>
+<input class="form-control" name="name" required>
+</div>
+
+<div>
+<label>Mobile number</label>
+<input class="form-control" name="phone" inputmode="tel" pattern="[0-9+ ]{10,15}" required>
+</div>
+
+<div class="full">
+<label>Delivery address</label>
+<textarea class="form-control" name="address" required></textarea>
+</div>
+
+<div class="full">
+<button class="primary-btn">SAVE ORDER ENQUIRY</button>
+</div>
+</form>
+
+<p class="muted" id="checkoutMsg"></p>
+</main>
+
+<footer>
+<div class="foot">
+<div>
+<h3>SAANVI</h3>
+<p>Shop Everything. One Destination.</p>
+</div>
+<div>
+<strong>QUICK LINKS</strong>
+<a href="index.html">Home</a>
+<a href="account.html">My Account</a>
+</div>
+<div>
+<strong>CUSTOMER CARE</strong>
+<a href="mailto:hello@saanvi.example">Contact store owner</a>
+</div>
+</div>
+<div class="copy">© <span id="year"></span> SAANVI. All rights reserved.</div>
+</footer>
+
+<!-- Supabase connection -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+
+<!-- Existing scripts -->
+<script src="products.js"></script>
+<script src="app.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+let cart=JSON.parse(localStorage.getItem('saanvi_cart_v2')||'[]'),
+items=document.getElementById('checkoutItems'),
+total=0;
+
+items.innerHTML=cart.length?cart.map(x=>{
+let p=SAANVI_PRODUCTS.find(p=>p.id===x.id);
+if(!p)return '';
+total+=p.price*x.qty;
+return `<p>${p.name} × ${x.qty} — ₹${(p.price*x.qty).toLocaleString('en-IN')}</p>`;
+}).join(''):'<p>Your cart is empty. <a href="index.html">Continue shopping</a></p>';
+
+document.getElementById('checkoutTotal').textContent='Subtotal: ₹'+total.toLocaleString('en-IN');
+
+document.getElementById('checkoutForm').addEventListener('submit',e=>{
+e.preventDefault();
+
+if(!cart.length){
+alert('Your cart is empty');
+return;
+}
+
+let f=new FormData(e.target),
+order={
+id:'SV'+Date.now(),
+date:new Date().toLocaleString('en-IN'),
+name:f.get('name'),
+phone:f.get('phone'),
+address:f.get('address'),
+items:cart.map(x=>{
+let p=SAANVI_PRODUCTS.find(p=>p.id===x.id);
+return p.name+' × '+x.qty;
+}).join(', '),
+total,
+status:'New enquiry'
+};
+
+let orders=JSON.parse(localStorage.getItem('saanvi_order_enquiries')||'[]');
+orders.unshift(order);
+
+localStorage.setItem('saanvi_order_enquiries',JSON.stringify(orders));
+localStorage.setItem('saanvi_last_order',JSON.stringify(order));
+localStorage.removeItem('saanvi_cart_v2');
+
+document.getElementById('checkoutMsg').textContent=
+'Enquiry saved on this device. Store owner will need to contact you after backend/WhatsApp setup. Reference: '+order.id;
+
+e.target.reset();
+document.getElementById('checkoutItems').innerHTML='<p>Order saved.</p>';
+document.getElementById('checkoutTotal').textContent='Total: ₹'+total.toLocaleString('en-IN');
+});
+});
+</script>
+
+</body>
+</html>
