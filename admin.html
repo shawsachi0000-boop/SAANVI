@@ -1,1 +1,123 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SAANVI Admin</title><link rel="stylesheet" href="style.css"><style>body{background:#f7f7f8}.admin-top{background:#fff;color:#333;padding:8px 22px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eee}.admin-brand{display:inline-flex;background:#fff}.admin-brand{align-items:center;gap:10px;text-decoration:none;color:#681c2b}.admin-brand img{width:58px;height:58px;object-fit:contain}.admin-brand-copy{display:flex;flex-direction:column;line-height:1.1}.admin-brand-copy strong{font: bold 25px Georgia,serif;letter-spacing:3px;color:#681c2b}.admin-brand-copy small{font-size:9px;letter-spacing:2px;color:#9b8051;margin-top:5px}.admin-top span{font-size:11px;letter-spacing:1.5px;color:#681c2b;font-weight:700}.admin-wrap{max-width:1100px;margin:25px auto;padding:0 16px}.admin-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin:15px 0}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap}.admin-tabs button{border:0;background:#eee;padding:10px 14px;border-radius:5px}.admin-tabs button.active{background:var(--wine);color:#fff}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.stat{background:#faf8f5;padding:18px;border-radius:8px}.stat strong{display:block;font-size:24px;margin-top:6px}.admin-field{padding:10px;border:1px solid #ddd;border-radius:6px;width:100%;margin:6px 0 12px}.danger{background:#8b2434;color:white}.secondary{background:#eee;color:#222}@media(max-width:600px){.stats{grid-template-columns:1fr}}</style></head><body><div class="admin-top"><a href="index.html" class="admin-brand"><img src="saanvi-emblem.png" alt="SAANVI emblem"><span class="admin-brand-copy"><strong>SAANVI</strong><small>ADMIN DASHBOARD</small></span></a><span>ADMIN PREVIEW</span></div><div class="admin-wrap"><section class="admin-card" id="loginPanel"><h1 class="page-title">Admin Sign In</h1><p class="muted">Preview access only. This is NOT secure authentication and must not be used for a live store.</p><input id="adminEmail" class="admin-field" type="email" placeholder="Email"><input id="adminPassword" class="admin-field" type="password" placeholder="Any preview password"><button class="primary-btn" onclick="adminLogin()">OPEN DASHBOARD</button></section><section id="dashboard" hidden><div class="admin-tabs"><button class="active" onclick="showAdminTab('overview',this)">Overview</button><button onclick="showAdminTab('products',this)">Products</button><button onclick="showAdminTab('orders',this)">Orders</button><button onclick="location.href='index.html'">View Store</button><button class="secondary" onclick="adminLogout()">Log out</button></div><div id="overview" class="admin-card"><h2>Store Overview</h2><div class="stats"><div class="stat">Products<strong id="statProducts">0</strong></div><div class="stat">Order enquiries<strong id="statOrders">0</strong></div><div class="stat">Revenue enquiries<strong id="statRevenue">₹0</strong></div></div><p class="muted">All data remains in this browser until backend setup.</p></div><div id="productsTab" class="admin-card" hidden><h2>Product Management</h2><form id="productForm"><input type="hidden" id="editId"><div class="form-grid"><div><label>Product name</label><input class="admin-field" id="pName" required></div><div><label>Category</label><input class="admin-field" id="pCategory" required></div><div><label>Price (₹)</label><input class="admin-field" id="pPrice" type="number" min="1" required></div><div><label>Emoji</label><input class="admin-field" id="pEmoji" value="🛍️"></div><div class="full"><label>Description</label><input class="admin-field" id="pDesc"></div></div><button class="primary-btn">Save product</button><button type="button" class="secondary" onclick="resetProductForm()">Clear</button></form><div class="table-wrap"><table><thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Actions</th></tr></thead><tbody id="adminProducts"></tbody></table></div></div><div id="ordersTab" class="admin-card" hidden><h2>Order Enquiries</h2><div class="table-wrap" id="adminOrders"></div></div></section></div><script src="products.js"></script><script src="admin.js"></script></body></html>
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAANVI Admin</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body{background:#f7f7f8}
+.admin-top{background:#fff;padding:8px 22px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eee}
+.admin-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#681c2b}
+.admin-brand img{width:58px;height:58px;object-fit:contain}
+.admin-brand-copy{display:flex;flex-direction:column}
+.admin-brand-copy strong{font: bold 25px Georgia,serif;letter-spacing:3px}
+.admin-brand-copy small{font-size:9px;letter-spacing:2px;color:#9b8051}
+.admin-wrap{max-width:1100px;margin:25px auto;padding:0 16px}
+.admin-card{background:#fff;border:1px solid #eee;border-radius:12px;padding:20px;margin:15px 0}
+.admin-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.admin-tabs button{border:0;background:#eee;padding:10px 14px;border-radius:5px}
+.admin-tabs button.active{background:#681c2b;color:#fff}
+.admin-field{padding:10px;border:1px solid #ddd;border-radius:6px;width:100%;margin:6px 0 12px;box-sizing:border-box}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat{background:#faf8f5;padding:18px;border-radius:8px}
+.stat strong{display:block;font-size:24px;margin-top:6px}
+.photo-preview{width:130px;height:130px;object-fit:cover;border:1px solid #ddd;border-radius:8px}
+@media(max-width:600px){.stats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="admin-top">
+<a href="index.html" class="admin-brand">
+<img src="saanvi-emblem.png" alt="SAANVI">
+<span class="admin-brand-copy">
+<strong>SAANVI</strong>
+<small>ADMIN DASHBOARD</small>
+</span>
+</a>
+<span>ADMIN PANEL</span>
+</div>
+
+<div class="admin-wrap">
+<section class="admin-card" id="loginPanel">
+<h1>Admin Sign In</h1>
+<input id="adminEmail" class="admin-field" type="email" placeholder="Email">
+<input id="adminPassword" class="admin-field" type="password" placeholder="Password">
+<button class="primary-btn" onclick="adminLogin()">OPEN DASHBOARD</button>
+</section>
+
+<section id="dashboard" hidden>
+<div class="admin-tabs">
+<button class="active" onclick="showAdminTab('overview',this)">Overview</button>
+<button onclick="showAdminTab('products',this)">Products</button>
+<button onclick="showAdminTab('orders',this)">Orders</button>
+<button onclick="location.href='index.html'">View Store</button>
+<button onclick="adminLogout()">Log out</button>
+</div>
+
+<div id="overview" class="admin-card">
+<h2>Store Overview</h2>
+<div class="stats">
+<div class="stat">Products<strong id="statProducts">0</strong></div>
+<div class="stat">Orders<strong id="statOrders">0</strong></div>
+<div class="stat">Revenue<strong id="statRevenue">₹0</strong></div>
+</div>
+</div>
+
+<div id="productsTab" class="admin-card" hidden>
+<h2>Product Management</h2>
+
+<form id="productForm">
+<input type="hidden" id="editId">
+
+<label>Product Name</label>
+<input class="admin-field" id="pName" required>
+
+<label>Category</label>
+<input class="admin-field" id="pCategory" required>
+
+<label>Price (₹)</label>
+<input class="admin-field" id="pPrice" type="number" min="1" required>
+
+<label>Emoji</label>
+<input class="admin-field" id="pEmoji" value="🛍️">
+
+<label>Description</label>
+<input class="admin-field" id="pDesc">
+
+<label>Upload Product Photo</label>
+<input class="admin-field" id="pImage" type="file" accept="image/*">
+
+<div id="imagePreviewWrap" hidden>
+<img id="imagePreview" class="photo-preview" alt="Product preview">
+<button type="button" onclick="removeProductImage()">Remove Photo</button>
+</div>
+
+<br>
+<button class="primary-btn" type="submit">SAVE PRODUCT</button>
+<button type="button" onclick="resetProductForm()">CLEAR</button>
+</form>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Photo</th><th>Name</th><th>Category</th><th>Price</th><th>Actions</th></tr>
+</thead>
+<tbody id="adminProducts"></tbody>
+</table>
+</div>
+</div>
+
+<div id="ordersTab" class="admin-card" hidden>
+<h2>Order Enquiries</h2>
+<div id="adminOrders"></div>
+</div>
+</section>
+</div>
+
+<script src="products.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
