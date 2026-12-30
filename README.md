@@ -1,18 +1,25 @@
-# SAANVI Frontend Starter
+# SAANVI Frontend Package
 
 ## Files
-- `index.html` — existing SAANVI storefront design preserved; cart, search, categories, wishlist and WhatsApp enquiry.
-- `admin.html` — local preview dashboard for sample catalogue and order enquiries.
-- `config.example.js` — placeholders for the later Supabase integration.
-
-## Deploy on GitHub Pages
-Upload/replace `index.html` and add `admin.html` at the root of the `main` branch. Then open:
-- Store: `https://shawsachi0000-boop.github.io/SAANVI/`
-- Admin preview: `https://shawsachi0000-boop.github.io/SAANVI/admin.html`
+- `index.html` — original SAANVI storefront design and brand mark retained.
+- `style.css` — shared responsive styling extracted from the original page.
+- `products.js` — sample product catalogue and categories.
+- `app.js` — search, category filtering, product detail, cart, wishlist and browser storage.
+- `product.html` — product details page.
+- `checkout.html` — local order enquiry form.
+- `login.html` — local customer profile preview.
+- `account.html` — local profile and enquiry history.
+- `admin.html`, `admin.js` — local admin preview with product add/edit/delete and order status updates.
+- `config.example.js` — safe placeholders for later backend setup.
 
 ## Important limitations
-This is a frontend preview, not a production ecommerce backend. Cart, wishlist and order enquiries are stored in the current browser's localStorage. The admin preview accepts any non-empty email/password and is NOT secure authentication. The sample catalogue is hard-coded. WhatsApp ordering remains disabled until the store owner's real WhatsApp number is configured in `index.html` (`STORE.whatsappNumber`).
-Do not collect real customer information or use this admin preview for live business operations.
+This is a frontend-only preview. LocalStorage data exists only in the same browser/device and is not shared with customers or the store owner. The admin login is not secure. Checkout records an enquiry locally; no payment is processed and no real order is transmitted. Supabase authentication, database, storage, server-side order validation and payment verification must be configured before public business use. Never expose service-role keys or payment secrets in browser files.
 
-## Next stage
-Connect Supabase Auth, Postgres, Storage and Row Level Security. Secure checkout and payment confirmation must be handled server-side (e.g. Supabase Edge Functions/RPC); never put a Supabase service-role key or payment secret in browser JavaScript.
+## Deploy
+Upload all files to the root of the same GitHub Pages repository, preserving file names. Open `index.html` through the GitHub Pages URL.
+
+
+Brand asset: saanvi-logo.png is the supplied original SAANVI burgundy-and-gold emblem and wordmark. Keep it in the same root folder as the HTML files.
+
+
+Branding update: The supplied S + gold leaf/wave emblem is shown beside the SAANVI name in the storefront header and admin dashboard. Keep saanvi-emblem.png in the same folder as the HTML files.
