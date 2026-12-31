@@ -53,6 +53,7 @@ body{background:#f7f7f8}
 <button class="active" onclick="showAdminTab('overview',this)">Overview</button>
 <button onclick="showAdminTab('products',this)">Products</button>
 <button onclick="showAdminTab('orders',this)">Orders</button>
+<button onclick="showAdminTab('payments',this)">Payments</button>
 <button onclick="location.href='index.html'">View Store</button>
 <button onclick="adminLogout()">Log out</button>
 </div>
@@ -113,6 +114,12 @@ body{background:#f7f7f8}
 <div id="ordersTab" class="admin-card" hidden>
 <h2>Order Enquiries</h2>
 <div id="adminOrders"></div>
+</div>
+
+<div id="paymentsTab" class="admin-card" hidden>
+<h2>Payment Verification</h2>
+<p>Review the customer's payment screenshot and verify the actual transaction in your UPI app.</p>
+<div id="adminPayments">Loading payment requests...</div>
 </div>
 </section>
 </div>
