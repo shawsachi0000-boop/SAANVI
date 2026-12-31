@@ -1,3 +1,3 @@
 // SAANVI Supabase Configuration
 window.SAANVI_SUPABASE_URL = "https://visdpjdbxofrrttnatnz.supabase.co";
-window.SAANVI_SUPABASE_KEY = "sb_publishable=sb_publishable_Ts9ccsOlkZTACQU0N7pKmQ_DC4WwSDE";
+window.SAANVI_SUPABASE_KEY = "sb_publishable_Ts9ccsOlkZTACQU0N7pKmQ_DC4WwSDE";
