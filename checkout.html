@@ -119,8 +119,33 @@ document.addEventListener('DOMContentLoaded', () => {
     cart = [];
   }
 
-  const products = Array.isArray(window.SAANVI_PRODUCTS)
-    ? window.SAANVI_PRODUCTS : [];
+  const defaultProducts = Array.isArray(window.SAANVI_PRODUCTS)
+  ? window.SAANVI_PRODUCTS : [];
+
+let customProducts = [];
+
+try {
+  customProducts = JSON.parse(
+    localStorage.getItem('saanvi_products_custom') || '[]'
+  );
+  if (!Array.isArray(customProducts)) customProducts = [];
+} catch (error) {
+  customProducts = [];
+}
+
+const products = [...defaultProducts];
+
+customProducts.forEach(item => {
+  const index = products.findIndex(
+    p => String(p.id) === String(item.id)
+  );
+
+  if (index >= 0) {
+    products[index] = item;
+  } else {
+    products.unshift(item);
+  }
+});
 
   let total = 0;
   const orderProducts = [];
