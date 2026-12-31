@@ -1,17 +1,40 @@
 
 /* =========================================
-   SAANVI ADMIN PANEL - FINAL VERSION
+   SAANVI ADMIN PANEL
+   Supabase Authentication + Order Management
+   Product Management preserved
    ========================================= */
 
 const PRODUCT_KEY = "saanvi_products_custom";
 const DELETED_KEY = "saanvi_deleted_products";
-const ORDER_KEY = "saanvi_order_enquiries";
-const ADMIN_SESSION = "saanvi_admin_preview";
+const ADMIN_UID = "9564c967-dce3-4ac5-8176-ae69fa8d0e03";
 
 let selectedProductImage = "";
 let isSaving = false;
+let adminSupabase = null;
+let adminOrders = [];
+let orderLoading = false;
 
-/* ---------- STORAGE ---------- */
+/* ---------- SUPABASE ---------- */
+
+function getSupabase() {
+    if (!window.supabase ||
+        !window.SAANVI_SUPABASE_URL ||
+        !window.SAANVI_SUPABASE_KEY) {
+        throw new Error("Supabase configuration is missing.");
+    }
+
+    if (!adminSupabase) {
+        adminSupabase = window.supabase.createClient(
+            window.SAANVI_SUPABASE_URL,
+            window.SAANVI_SUPABASE_KEY
+        );
+    }
+
+    return adminSupabase;
+}
+
+/* ---------- STORAGE: PRODUCTS ---------- */
 
 function readStorage(key, fallback = []) {
     try {
@@ -24,6 +47,7 @@ function readStorage(key, fallback = []) {
 
 function getProducts() {
     const saved = readStorage(PRODUCT_KEY, null);
+
     if (saved !== null) return saved;
 
     return Array.isArray(window.SAANVI_PRODUCTS)
@@ -41,10 +65,6 @@ function getDeletedProducts() {
 
 function putDeletedProducts(products) {
     localStorage.setItem(DELETED_KEY, JSON.stringify(products));
-}
-
-function getOrders() {
-    return readStorage(ORDER_KEY);
 }
 
 /* ---------- HELPERS ---------- */
@@ -67,25 +87,92 @@ function money(value) {
     return "₹" + Number(value || 0).toLocaleString("en-IN");
 }
 
-/* ---------- LOGIN / LOGOUT ---------- */
+function showMessage(message) {
+    alert(message);
+}
 
-function adminLogin() {
+function formatDate(value) {
+    if (!value) return "Date unavailable";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "Date unavailable";
+
+    return date.toLocaleString("en-IN");
+}
+
+/* ---------- AUTHENTICATION ---------- */
+
+async function adminLogin() {
     const email = getElement("adminEmail");
     const password = getElement("adminPassword");
 
     if (!email || !password) return;
 
-    if (!email.value.trim() || !password.value.trim()) {
-        alert("Please enter email and password.");
+    if (!email.value.trim() || !password.value) {
+        showMessage("Please enter email and password.");
         return;
     }
 
-    // Demo login only. This is NOT secure authentication.
-    sessionStorage.setItem(ADMIN_SESSION, "1");
-    loadAdmin();
+    try {
+        const client = getSupabase();
+
+        const { data, error } = await client.auth.signInWithPassword({
+            email: email.value.trim(),
+            password: password.value
+        });
+
+        if (error) throw error;
+
+        if (!data.user || data.user.id !== ADMIN_UID) {
+            await client.auth.signOut();
+            showMessage("Access denied. This account is not the SAANVI admin.");
+            return;
+        }
+
+        password.value = "";
+        await loadAdmin();
+
+    } catch (error) {
+        console.error("Admin login error:", error);
+        showMessage("Login failed: " + (error.message || "Please try again."));
+    }
 }
 
-function loadAdmin() {
+async function checkAdminSession() {
+    try {
+        const client = getSupabase();
+
+        const { data, error } = await client.auth.getSession();
+
+        if (error) throw error;
+
+        const user = data.session?.user;
+
+        if (user && user.id === ADMIN_UID) {
+            await loadAdmin();
+        } else {
+            if (user) await client.auth.signOut();
+            showLogin();
+        }
+
+    } catch (error) {
+        console.error("Session check failed:", error);
+        showLogin();
+    }
+}
+
+function showLogin() {
+    if (getElement("loginPanel")) {
+        getElement("loginPanel").hidden = false;
+    }
+
+    if (getElement("dashboard")) {
+        getElement("dashboard").hidden = true;
+    }
+}
+
+async function loadAdmin() {
     if (getElement("loginPanel")) {
         getElement("loginPanel").hidden = true;
     }
@@ -94,12 +181,22 @@ function loadAdmin() {
         getElement("dashboard").hidden = false;
     }
 
+    await refreshOrders();
     renderAdmin();
 }
 
-function adminLogout() {
-    sessionStorage.removeItem(ADMIN_SESSION);
-    location.reload();
+async function adminLogout() {
+    try {
+        const client = getSupabase();
+        const { error } = await client.auth.signOut();
+
+        if (error) throw error;
+
+        location.reload();
+
+    } catch (error) {
+        showMessage("Logout failed: " + error.message);
+    }
 }
 
 /* ---------- TABS ---------- */
@@ -117,6 +214,7 @@ function showAdminTab(id, button) {
     });
 
     const target = getElement(tabs[id]);
+
     if (target) target.hidden = false;
 
     document.querySelectorAll(".admin-tabs button").forEach(btn => {
@@ -125,44 +223,240 @@ function showAdminTab(id, button) {
 
     if (button) button.classList.add("active");
 
-    if (id === "products") renderAdmin();
-    if (id === "orders") renderAdmin();
+    if (id === "orders") {
+        refreshOrders();
+    }
+
+    if (id === "products") {
+        renderProducts();
+    }
+
+    renderStats();
 }
 
-/* ---------- DASHBOARD ---------- */
+/* ---------- SUPABASE ORDERS ---------- */
 
-function renderAdmin() {
+async function refreshOrders() {
+    if (orderLoading) return;
+
+    orderLoading = true;
+
+    const container = getElement("adminOrders");
+
+    if (container) {
+        container.innerHTML = "<p>Loading customer orders...</p>";
+    }
+
+    try {
+        const client = getSupabase();
+
+        const { data, error } = await client
+            .from("orders")
+            .select("*")
+            .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        adminOrders = Array.isArray(data) ? data : [];
+
+        renderStats();
+        renderOrders();
+
+    } catch (error) {
+        console.error("Order loading error:", error);
+
+        if (container) {
+            container.innerHTML =
+                "<p>Could not load orders: " +
+                escapeHtml(error.message) +
+                "</p>";
+        }
+
+    } finally {
+        orderLoading = false;
+    }
+}
+
+function renderStats() {
     const products = getProducts();
-    const deleted = getDeletedProducts();
-    const orders = getOrders();
 
     if (getElement("statProducts")) {
         getElement("statProducts").textContent = products.length;
     }
 
     if (getElement("statOrders")) {
-        getElement("statOrders").textContent = orders.length;
+        getElement("statOrders").textContent = adminOrders.length;
     }
 
     if (getElement("statRevenue")) {
-        const revenue = orders.reduce(
-            (total, order) => total + Number(order.total || 0),
-            0
-        );
+        const revenue = adminOrders
+            .filter(order => order.status !== "Cancelled")
+            .reduce(
+                (sum, order) => sum + Number(order.total || 0),
+                0
+            );
+
         getElement("statRevenue").textContent = money(revenue);
     }
+}
 
+function renderAdmin() {
+    renderStats();
     renderProducts();
     renderOrders();
+}
 
-    const deletedCount = getElement("statDeleted");
-    if (deletedCount) deletedCount.textContent = deleted.length;
+/* ---------- ORDER DISPLAY ---------- */
+
+function renderOrders() {
+    const container = getElement("adminOrders");
+
+    if (!container) return;
+
+    if (!adminOrders.length) {
+        container.innerHTML = "<p>No customer orders found.</p>";
+        return;
+    }
+
+    const statuses = [
+        "Pending",
+        "Confirmed",
+        "Processing",
+        "Shipped",
+        "Delivered",
+        "Cancelled"
+    ];
+
+    container.innerHTML = adminOrders.map(order => {
+        const orderProducts = Array.isArray(order.products)
+            ? order.products
+            : [];
+
+        const productHtml = orderProducts.map(product => `
+            <li>
+                ${escapeHtml(product.name || "Product")}
+                × ${Number(product.quantity || 1)}
+                — ${money(Number(product.price || 0) *
+                    Number(product.quantity || 1))}
+            </li>
+        `).join("");
+
+        const options = statuses.map(status => `
+            <option value="${status}"
+                ${order.status === status ? "selected" : ""}>
+                ${status}
+            </option>
+        `).join("");
+
+        return `
+            <div class="admin-order"
+                style="border:1px solid #eee;padding:16px;margin:12px 0;border-radius:10px">
+
+                <h3>Order #${escapeHtml(order.id)}</h3>
+
+                <p>
+                    <strong>Customer:</strong>
+                    ${escapeHtml(order.customer_name || "Customer")}
+                </p>
+
+                <p>
+                    <strong>Phone:</strong>
+                    ${escapeHtml(order.phone || "Not provided")}
+                </p>
+
+                <p>
+                    <strong>Address:</strong>
+                    ${escapeHtml(order.address || "Not provided")}
+                </p>
+
+                <p>
+                    <strong>Products:</strong>
+                </p>
+
+                <ul>${productHtml || "<li>Product details unavailable</li>"}</ul>
+
+                <p>
+                    <strong>Total:</strong>
+                    ${money(order.total)}
+                </p>
+
+                <p>
+                    <strong>Order date:</strong>
+                    ${escapeHtml(formatDate(order.created_at))}
+                </p>
+
+                <label><strong>Order Status</strong></label>
+
+                <select
+                    class="admin-field"
+                    onchange="changeOrderStatus(${Number(order.id)}, this.value)">
+                    ${options}
+                </select>
+
+            </div>
+        `;
+    }).join("");
+}
+
+/* ---------- UPDATE ORDER STATUS ---------- */
+
+async function changeOrderStatus(id, status) {
+    const allowedStatuses = [
+        "Pending",
+        "Confirmed",
+        "Processing",
+        "Shipped",
+        "Delivered",
+        "Cancelled"
+    ];
+
+    if (!allowedStatuses.includes(status)) {
+        showMessage("Invalid order status.");
+        return;
+    }
+
+    try {
+        const client = getSupabase();
+
+        const { data, error } = await client
+            .from("orders")
+            .update({ status: status })
+            .eq("id", id)
+            .select("id,status")
+            .single();
+
+        if (error) throw error;
+
+        const order = adminOrders.find(
+            item => String(item.id) === String(data.id)
+        );
+
+        if (order) {
+            order.status = data.status;
+        }
+
+        renderOrders();
+        renderStats();
+
+        showMessage("Order status updated successfully.");
+
+    } catch (error) {
+        console.error("Status update error:", error);
+
+        showMessage(
+            "Could not update order status: " +
+            (error.message || "Please try again.")
+        );
+
+        await refreshOrders();
+    }
 }
 
 /* ---------- PRODUCT LIST ---------- */
 
 function renderProducts() {
     const container = getElement("adminProducts");
+
     if (!container) return;
 
     const products = getProducts();
@@ -181,14 +475,17 @@ function renderProducts() {
                         style="width:55px;height:55px;object-fit:cover;border-radius:8px">`
                     : escapeHtml(product.emoji || "🛍️")}
             </td>
+
             <td>${escapeHtml(product.name)}</td>
             <td>${escapeHtml(product.category)}</td>
             <td>${money(product.price)}</td>
+
             <td>
                 <button type="button"
                     onclick="editProduct('${String(product.id)}')">
                     Edit
                 </button>
+
                 <button type="button"
                     onclick="deleteProduct('${String(product.id)}')">
                     Delete
@@ -214,34 +511,48 @@ function compressImage(file) {
 
             image.onload = () => {
                 const maxSize = 850;
+
                 const scale = Math.min(
                     1,
                     maxSize / Math.max(image.width, image.height)
                 );
 
                 const canvas = document.createElement("canvas");
+
                 canvas.width = Math.round(image.width * scale);
                 canvas.height = Math.round(image.height * scale);
 
                 const context = canvas.getContext("2d");
+
                 context.drawImage(
-                    image, 0, 0, canvas.width, canvas.height
+                    image,
+                    0,
+                    0,
+                    canvas.width,
+                    canvas.height
                 );
 
                 resolve(canvas.toDataURL("image/jpeg", 0.65));
             };
 
-            image.onerror = () => reject(new Error("Image could not load."));
+            image.onerror = () => {
+                reject(new Error("Image could not load."));
+            };
+
             image.src = reader.result;
         };
 
-        reader.onerror = () => reject(new Error("Image could not be read."));
+        reader.onerror = () => {
+            reject(new Error("Image could not be read."));
+        };
+
         reader.readAsDataURL(file);
     });
 }
 
 async function handleProductImage(fileInput) {
     const file = fileInput.files && fileInput.files[0];
+
     if (!file) return;
 
     try {
@@ -254,8 +565,9 @@ async function handleProductImage(fileInput) {
         if (getElement("imagePreviewWrap")) {
             getElement("imagePreviewWrap").hidden = false;
         }
+
     } catch (error) {
-        alert(error.message);
+        showMessage(error.message);
         fileInput.value = "";
     }
 }
@@ -263,7 +575,9 @@ async function handleProductImage(fileInput) {
 function removeProductImage() {
     selectedProductImage = "";
 
-    if (getElement("pImage")) getElement("pImage").value = "";
+    if (getElement("pImage")) {
+        getElement("pImage").value = "";
+    }
 
     if (getElement("imagePreviewWrap")) {
         getElement("imagePreviewWrap").hidden = true;
@@ -278,6 +592,7 @@ function removeProductImage() {
 
 function resetProductForm() {
     const form = getElement("productForm");
+
     if (form) form.reset();
 
     if (getElement("editId")) {
@@ -302,7 +617,7 @@ function saveProduct(event) {
     const editId = getElement("editId");
 
     if (!name || !category || !price) {
-        alert("Product form fields are missing. Check admin.html.");
+        showMessage("Product form fields are missing.");
         return;
     }
 
@@ -311,12 +626,12 @@ function saveProduct(event) {
     const productPrice = Number(price.value);
 
     if (!productName || !productCategory || !price.value.trim()) {
-        alert("Please fill all required product fields.");
+        showMessage("Please fill all required product fields.");
         return;
     }
 
     if (!Number.isFinite(productPrice) || productPrice < 0) {
-        alert("Please enter a valid product price.");
+        showMessage("Please enter a valid product price.");
         return;
     }
 
@@ -352,12 +667,15 @@ function saveProduct(event) {
         resetProductForm();
         renderAdmin();
 
-        alert(index >= 0
-            ? "Product updated successfully!"
-            : "Product added successfully!");
+        showMessage(
+            index >= 0
+                ? "Product updated successfully!"
+                : "Product added successfully!"
+        );
 
     } catch (error) {
-        alert("Storage is full. Please use a smaller product image.");
+        showMessage("Storage is full. Please use a smaller image.");
+
     } finally {
         isSaving = false;
     }
@@ -371,7 +689,7 @@ function editProduct(id) {
     );
 
     if (!product) {
-        alert("Product not found.");
+        showMessage("Product not found.");
         return;
     }
 
@@ -405,6 +723,7 @@ function deleteProduct(id) {
     if (!confirm("Move this product to Recently Deleted?")) return;
 
     const products = getProducts();
+
     const product = products.find(
         item => String(item.id) === String(id)
     );
@@ -416,15 +735,19 @@ function deleteProduct(id) {
     );
 
     const deleted = getDeletedProducts();
+
     deleted.unshift(product);
 
     try {
         putProducts(remaining);
         putDeletedProducts(deleted);
+
         renderAdmin();
-        alert("Product moved to Recently Deleted.");
+
+        showMessage("Product moved to Recently Deleted.");
+
     } catch (error) {
-        alert("Could not delete product. Storage may be full.");
+        showMessage("Could not delete product. Storage may be full.");
     }
 }
 
@@ -444,6 +767,7 @@ function restoreProduct(id) {
     products.unshift(product);
 
     putProducts(products);
+
     putDeletedProducts(
         deleted.filter(item => String(item.id) !== String(id))
     );
@@ -451,7 +775,7 @@ function restoreProduct(id) {
     renderAdmin();
     renderDeletedProducts();
 
-    alert("Product restored successfully!");
+    showMessage("Product restored successfully!");
 }
 
 function permanentlyDeleteProduct(id) {
@@ -462,13 +786,15 @@ function permanentlyDeleteProduct(id) {
     );
 
     putDeletedProducts(deleted);
+
     renderDeletedProducts();
 
-    alert("Product permanently deleted.");
+    showMessage("Product permanently deleted.");
 }
 
 function renderDeletedProducts() {
     const container = getElement("deletedProducts");
+
     if (!container) return;
 
     const deleted = getDeletedProducts();
@@ -481,10 +807,12 @@ function renderDeletedProducts() {
     container.innerHTML = deleted.map(product => `
         <div class="deleted-product">
             <strong>${escapeHtml(product.name)}</strong>
+
             <button type="button"
                 onclick="restoreProduct('${String(product.id)}')">
                 Restore
             </button>
+
             <button type="button"
                 onclick="permanentlyDeleteProduct('${String(product.id)}')">
                 Delete Permanently
@@ -493,60 +821,10 @@ function renderDeletedProducts() {
     `).join("");
 }
 
-/* ---------- ORDERS ---------- */
-
-function renderOrders() {
-    const container = getElement("adminOrders");
-    if (!container) return;
-
-    const orders = getOrders();
-
-    if (!orders.length) {
-        container.innerHTML = "<p>No orders found.</p>";
-        return;
-    }
-
-    container.innerHTML = orders.map(order => `
-        <div class="admin-order">
-            <h4>${escapeHtml(order.name || "Customer")}</h4>
-            <p>Order ID: ${escapeHtml(order.id || "N/A")}</p>
-            <p>Total: ${money(order.total)}</p>
-            <p>Status: ${escapeHtml(order.status || "Pending")}</p>
-
-            <select
-                onchange="changeOrderStatus('${String(order.id)}', this.value)">
-                <option value="Pending" ${order.status === "Pending" ? "selected" : ""}>Pending</option>
-                <option value="Confirmed" ${order.status === "Confirmed" ? "selected" : ""}>Confirmed</option>
-                <option value="Processing" ${order.status === "Processing" ? "selected" : ""}>Processing</option>
-                <option value="Shipped" ${order.status === "Shipped" ? "selected" : ""}>Shipped</option>
-                <option value="Delivered" ${order.status === "Delivered" ? "selected" : ""}>Delivered</option>
-                <option value="Cancelled" ${order.status === "Cancelled" ? "selected" : ""}>Cancelled</option>
-            </select>
-        </div>
-    `).join("");
-}
-
-function changeOrderStatus(id, status) {
-    const orders = getOrders();
-
-    const order = orders.find(
-        item => String(item.id) === String(id)
-    );
-
-    if (!order) return;
-
-    order.status = status;
-
-    localStorage.setItem(ORDER_KEY, JSON.stringify(orders));
-
-    renderOrders();
-    renderAdmin();
-}
-
-/* ---------- SEARCH ---------- */
-
+/* ---------- PRODUCT SEARCH ---------- */
 function searchProducts(query) {
     const container = getElement("adminProducts");
+
     if (!container) return;
 
     const search = String(query || "").toLowerCase();
@@ -564,22 +842,32 @@ function searchProducts(query) {
 
     container.innerHTML = products.map(product => `
         <tr>
-            <td>${product.image
-                ? `<img src="${product.image}" style="width:55px;height:55px;object-fit:cover">`
-                : escapeHtml(product.emoji || "🛍️")}</td>
-            <td>${escapeHtml(product.name)}</td>
+            <td>
+                ${product.image
+                    ? `<img src="${product.image}"
+                        style="width:55px;height:55px;object-fit:cover">`
+                    : escapeHtml(product.emoji || "🛍️")}
+            </td>
+ <td>${escapeHtml(product.name)}</td>
             <td>${escapeHtml(product.category)}</td>
             <td>${money(product.price)}</td>
+
             <td>
-                <button type="button" onclick="editProduct('${String(product.id)}')">Edit</button>
-                <button type="button" onclick="deleteProduct('${String(product.id)}')">Delete</button>
+                <button type="button"
+                    onclick="editProduct('${String(product.id)}')">
+                    Edit
+                </button>
+
+                <button type="button"
+                    onclick="deleteProduct('${String(product.id)}')">
+                    Delete
+                </button>
             </td>
         </tr>
     `).join("");
 }
 
 /* ---------- INITIALIZE ---------- */
-
 function initializeAdmin() {
     const form = getElement("productForm");
 
@@ -603,9 +891,7 @@ function initializeAdmin() {
         });
     }
 
-    if (sessionStorage.getItem(ADMIN_SESSION) === "1") {
-        loadAdmin();
-    }
+    checkAdminSession();
 }
 
 if (document.readyState === "loading") {
@@ -613,3 +899,4 @@ if (document.readyState === "loading") {
 } else {
     initializeAdmin();
 }
+
